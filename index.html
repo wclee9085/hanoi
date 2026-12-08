@@ -5,8 +5,6 @@
 .collection .pool.drop{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:stretch;min-height:90px}
 .collection .pool .saved{position:relative;display:block;min-width:0;min-height:112px;padding:10px;margin:0;border:0;border-bottom:1px solid var(--soft);border-radius:0}
 .collection .pool .saved .body{min-width:0;overflow-wrap:anywhere}
-.collection .pool .saved:has(.thumb) .body{padding-right:46%}
-.collection .pool .saved .thumb{position:absolute;right:10px;top:10px;width:42%;height:calc(100% - 20px);object-fit:cover;border:0;border-radius:0;filter:saturate(.8)}
 .collection .pool .saved .name{font-size:14px;margin:0 0 4px;line-height:1.4}
 .collection .pool .saved .meta{font-size:11px;margin:0 0 6px;line-height:1.35}
 .collection .pool .saved .mini{margin:2px 8px 0 0!important;font-size:11px;display:inline-block}
@@ -75,9 +73,13 @@ label.check-label{display:inline-flex;align-items:center;gap:5px}
 .board .is-today td{background:#eae4da}
 .board td:first-child strong{font-size:17px;font-weight:500}
 .board td:first-child span{font-size:12px}
-.place .thumb,.collection .pool .saved .thumb{width:44px;height:44px;object-fit:cover;border-radius:4px;flex:none}
-.collection .pool .saved .thumb{inset:10px 10px auto auto}
-.collection .pool .saved:has(.thumb) .body{padding-right:54px}
+.place .thumb,.collection .pool .saved .thumb{display:block;height:auto;object-fit:cover;border-radius:4px;flex:none}
+.board .place:has(.thumb){flex-wrap:wrap}
+.board .place .thumb{width:100%;aspect-ratio:4/3}
+.day-group .place .thumb,.collection .pool .saved .thumb{width:45%;aspect-ratio:4/3;order:1}
+.collection .pool .saved .thumb{filter:saturate(.8)}
+.collection .pool .saved{display:flex;align-items:flex-start;gap:10px}
+.collection .pool .saved .body{flex:1;min-width:0}
 .place .name,.collection .pool .saved .name{font-weight:500}
 .place .meta,.collection .pool .saved .meta{font-size:12px}
 @media(max-width:680px){
