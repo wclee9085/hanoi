@@ -68,6 +68,9 @@ label.check-label{display:inline-flex;align-items:center;gap:5px}
 .day-group .place+.place{margin-top:6px}
 .day-group .add-cell{margin-top:6px}
 .day-maps{margin-bottom:16px}
+.place.drop-before{box-shadow:0 -3px var(--ink)}
+.place.drop-after{box-shadow:0 3px var(--ink)}
+.move-order{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
 .day-stop{font-size:11px;color:var(--muted);min-width:1.25em;padding-top:2px}
 .board td{border-color:var(--soft)}
 .board .is-today td{background:#eae4da}
@@ -118,7 +121,12 @@ label.check-label{display:inline-flex;align-items:center;gap:5px}
 <label>Booking URL<input id="card-booking" type="url" placeholder="https://…"></label>
 <label>Reminder note<input id="card-reminder" maxlength="180" placeholder="e.g. Arrive 15 minutes early"></label>
 <label>Notes<textarea id="card-details" rows="3" maxlength="2000" placeholder="Area, food, notes…"></textarea></label><label>Opening hours<input id="card-hours" maxlength="140" placeholder="Optional"></label><label>Map link (optional)<input id="card-map" type="url" placeholder="https://maps.google.com/…"></label><div class="photo-tools"><button id="find-photo" class="pill" type="button">Find photos</button><span id="photo-status" class="info" role="status">Free image search · Wikimedia / Openverse</span></div><div class="photo-results" id="photo-results"></div><label>Photo URL (optional)<input id="card-photo" type="url" placeholder="https://…"></label><div id="photo-selection" class="photo-selection"></div><div class="dialog-actions"><button id="remove" class="pill delete" type="button" hidden>Remove</button><button class="pill cancel" type="button">Cancel</button><button class="pill dark" type="submit">Save</button></div></form></dialog>
-<dialog id="move-dialog"><form id="move-form"><h2>Schedule place</h2><p id="move-name" class="info"></p><label>Day<select id="move-day"></select></label><div id="meal-field" hidden><label>Meal<select id="move-meal"><option value="1">Breakfast</option><option value="2">Lunch</option><option value="3">Dinner / Dessert</option></select></label></div><div class="dialog-actions"><button class="pill cancel" type="button">Cancel</button><button class="pill dark" type="submit">Move</button></div></form></dialog>
+<dialog id="move-dialog"><form id="move-form"><h2>Schedule place</h2><p id="move-name" class="info"></p><label>Day<select id="move-day"></select></label><div id="meal-field" hidden><label>Meal<select id="move-meal"><option value="1">Breakfast</option><option value="2">Lunch</option><option value="3">Dinner / Dessert</option></select></label></div><div id="move-order" class="move-order" role="group" aria-label="Order within this slot" hidden>
+  <span class="info">Within this slot</span>
+  <button id="move-up" class="pill" type="button">Move up</button>
+  <button id="move-down" class="pill" type="button">Move down</button>
+  <span id="move-position" class="info" aria-live="polite"></span>
+</div><div class="dialog-actions"><button class="pill cancel" type="button">Close</button><button class="pill dark" type="submit">Move</button></div></form></dialog>
 <dialog id="trip-dialog"><form id="trip-form"><h2>Trip settings</h2><label>Trip name<input id="trip-name" required maxlength="80"></label><label>Arrival<input id="trip-start" type="date" required></label><label>Departure<input id="trip-end" type="date" required></label><div class="info">Dates outside the revised range will move their cards to Saved places.</div><div class="dialog-actions"><button class="pill cancel" type="button">Cancel</button><button class="pill dark" type="submit">Save dates</button></div></form></dialog>
 <dialog id="share-dialog"><h2>Share itinerary</h2><p class="info" id="share-hint"></p><input id="share-link" readonly><div class="dialog-actions"><button class="pill cancel" type="button">Close</button><button id="copy" class="pill dark" type="button">Copy link</button></div></dialog>
 <dialog id="detail-dialog"><h2 id="detail-name"></h2><p id="detail-text" style="white-space:pre-wrap"></p><p id="detail-summary" class="info"></p><p id="detail-reminder" class="info"></p><p id="detail-hours" class="info"></p><div class="dialog-actions"><a id="detail-map" class="pill" target="_blank" rel="noopener noreferrer">Maps</a><a id="detail-booking" class="pill" target="_blank" rel="noopener noreferrer" hidden>Booking</a><button class="pill cancel" type="button">Close</button></div></dialog>
@@ -358,7 +366,6 @@ function renderView(ds=dates()){
   const plan=$('day-plan');
   const groups=[1,0,2,3].map(i=>({i,cards:(data.cards||[]).filter(c=>c.slot===selectedDay+'|'+i)}));
   const cards=groups.flatMap(group=>group.cards);
-  if(cards.length&&cards.every(c=>/^\d{2}:\d{2}$/.test(c.time||'')))cards.sort((a,b)=>a.time.localeCompare(b.time));
   const route=node('div','day-maps');
   route.append(...dayRoutes(cards));
   const title=fmt(selectedDay,{weekday:'long',day:'numeric',month:'long'});
@@ -401,15 +408,110 @@ $('day-view').onclick=()=>{view='day';renderView()};
 $('selected-day').onchange=e=>{selectedDay=e.target.value;renderView()};
 for(const id of ['filter-area','filter-type','filter-sort','filter-priority'])$(id).onchange=renderSaved;
 function render(){if(!data)return;$('title').textContent=data.title||'Trip';document.title=data.title||'Hanoi';renderBackground();$('change-background').disabled=!editable;const ds=dates();const today=tripToday();$('hero-dates').hidden=!ds.length;$('hero-dates').textContent=ds.length?fmt(ds[0],{day:'numeric',month:'short'})+' – '+fmt(ds.at(-1),{day:'numeric',month:'short',year:'numeric'}):'';$('range').textContent=ds.length?fmt(ds[0],{day:'numeric',month:'short'})+' – '+fmt(ds.at(-1),{day:'numeric',month:'short',year:'numeric'})+' / '+ds.length+' days':'Dates not set';$('dates').disabled=!editable;$('add').disabled=!editable;$('add-saved').disabled=!editable;$('share').disabled=false;$('date-empty').hidden=!!ds.length;$('grid').replaceChildren();ds.forEach(d=>{const tr=node('tr',d===today?'is-today':'');const day=node('td');day.append(node('strong','',fmt(d,{weekday:'short'})),node('span','',fmt(d,{day:'2-digit',month:'short'})));tr.append(day);cols.forEach((c,i)=>{const td=node('td');td.dataset.label=c;const slot=d+'|'+i;const drop=node('div','drop');populate(drop,slot);td.append(drop);tr.append(td)});$('grid').append(tr)});renderView(ds);renderSaved();$('footer-info').textContent=(data.cards?.length||0)+' places / '+(editable?'Editing link':'Viewing link')}
-function populate(box,slot,cards=(data.cards||[]).filter(c=>c.slot===slot),emptyMessage=''){box.replaceChildren();for(const c of cards){const card=drawCard(c,slot==='pool');if(c.photoCredit&&c.photoCredit.url===c.photo&&safeUrl(c.photoCredit.source))card.querySelector('.body').append(creditLinks(c.photoCredit));box.append(card)}if(editable){if(slot!=='pool'){const b=node('button','add-cell','+ Add place');b.onclick=()=>openCard(null,slot);box.append(b)}else if(!cards.length){box.append(node('span','empty',emptyMessage||'Drop places here or use + Add idea.'))}box.ondragover=e=>{if(dragId){e.preventDefault();box.classList.add('over')}};box.ondragleave=e=>{if(!box.contains(e.relatedTarget))box.classList.remove('over')};box.ondrop=e=>{e.preventDefault();box.classList.remove('over');if(dragId){move(dragId,slot);dragId=null}}}else if(!cards.length)box.append(node('span','empty',emptyMessage||'—'))}
-function drawCard(c,pool,daily=false){const card=node('article',pool?'saved':'place');card.draggable=editable&&!daily;const photo=safeUrl(c.photo);if(photo){const img=node('img','thumb');img.referrerPolicy='no-referrer';img.loading='lazy';img.alt='';img.src=photo;img.onerror=()=>img.remove();card.append(img)}if(!pool&&editable&&!daily)card.append(node('span','handle','⠿'));const body=node('div','body'),name=node('div','name',c.name);body.append(name);const context=placeContext(c)||c.details?.split('\n')[0];if(context)body.append(node('div','meta',context.slice(0,170)));const summary=[cardStatus(c),c.priority?'Must visit':'',c.hours].filter(Boolean).join(' · ');if(summary)body.append(node('div','meta',summary));if(pool)body.append(node('div','meta',cardType(c)==='food'?'Food':'Activity'));const detail=node('button','mini','Details');detail.onclick=()=>openDetail(c);body.append(detail);if(editable){const edit=node('button','mini','Edit');edit.onclick=()=>openCard(c);body.append(edit);}if(editable){const m=node('button','mini','Move');m.style.marginLeft='8px';m.onclick=()=>openMove(c);body.append(m)}if(pool||daily)body.append(mapLink('Map',mapUrl(c),'mini'));card.append(body);if(daily&&c.photoCredit?.url===c.photo&&safeUrl(c.photoCredit?.source))body.append(creditLinks(c.photoCredit));if(card.draggable){card.ondragstart=e=>{dragId=c.id;e.dataTransfer.setData('text/plain',c.id);e.dataTransfer.effectAllowed='move'};card.ondragend=()=>{dragId=null;document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'))}}return card}
+function populate(box,slot,cards=(data.cards||[]).filter(c=>c.slot===slot),emptyMessage=''){
+  box.replaceChildren();
+  for(const c of cards){
+    const card=drawCard(c,slot==='pool');
+    card.dataset.cardId=c.id;
+    if(c.photoCredit&&c.photoCredit.url===c.photo&&safeUrl(c.photoCredit.source))card.querySelector('.body').append(creditLinks(c.photoCredit));
+    box.append(card);
+  }
+  if(!editable){
+    if(!cards.length)box.append(node('span','empty',emptyMessage||'—'));
+    return;
+  }
+  if(slot!=='pool'){
+    const b=node('button','add-cell','+ Add place');
+    b.onclick=()=>openCard(null,slot);
+    box.append(b);
+  }else if(!cards.length){
+    box.append(node('span','empty',emptyMessage||'Drop places here or use + Add idea.'));
+  }
+  function clearMarker(){
+    box.querySelector('.drop-before,.drop-after')?.classList.remove('drop-before','drop-after');
+  }
+  function insertionPoint(event){
+    if(slot==='pool'||!data.cards.some(c=>c.id===dragId&&c.slot===slot))return null;
+    const target=event.target.closest('[data-card-id]');
+    if(!target||target.parentElement!==box)return null;
+    const rect=target.getBoundingClientRect();
+    return {target,after:event.clientY>=rect.top+rect.height/2};
+  }
+  box.ondragover=event=>{
+    if(!dragId||busy)return;
+    event.preventDefault();
+    clearMarker();
+    const point=insertionPoint(event);
+    if(point&&point.target.dataset.cardId!==dragId)point.target.classList.add(point.after?'drop-after':'drop-before');
+    box.classList.toggle('over',!point);
+  };
+  box.ondragleave=event=>{
+    if(box.contains(event.relatedTarget))return;
+    box.classList.remove('over');
+    clearMarker();
+  };
+  box.ondrop=event=>{
+    event.preventDefault();
+    box.classList.remove('over');
+    clearMarker();
+    if(!dragId)return;
+    const point=insertionPoint(event);
+    if(point)reorderCard(dragId,point.target.dataset.cardId,point.after);
+    else move(dragId,slot);
+    dragId=null;
+  };
+}
+function drawCard(c,pool,daily=false){const card=node('article',pool?'saved':'place');card.draggable=editable&&!daily;const photo=safeUrl(c.photo);if(photo){const img=node('img','thumb');img.referrerPolicy='no-referrer';img.loading='lazy';img.alt='';img.src=photo;img.onerror=()=>img.remove();card.append(img)}if(!pool&&editable&&!daily)card.append(node('span','handle','⠿'));const body=node('div','body'),name=node('div','name',c.name);body.append(name);const context=placeContext(c)||c.details?.split('\n')[0];if(context)body.append(node('div','meta',context.slice(0,170)));const summary=[cardStatus(c),c.priority?'Must visit':'',c.hours].filter(Boolean).join(' · ');if(summary)body.append(node('div','meta',summary));if(pool)body.append(node('div','meta',cardType(c)==='food'?'Food':'Activity'));const detail=node('button','mini','Details');detail.onclick=()=>openDetail(c);body.append(detail);if(editable){const edit=node('button','mini','Edit');edit.onclick=()=>openCard(c);body.append(edit);}if(editable){const m=node('button','mini','Move');m.style.marginLeft='8px';m.onclick=()=>openMove(c);body.append(m)}if(pool||daily)body.append(mapLink('Map',mapUrl(c),'mini'));card.append(body);if(daily&&c.photoCredit?.url===c.photo&&safeUrl(c.photoCredit?.source))body.append(creditLinks(c.photoCredit));if(card.draggable){card.ondragstart=e=>{dragId=c.id;e.dataTransfer.setData('text/plain',c.id);e.dataTransfer.effectAllowed='move'};card.ondragend=()=>{dragId=null;document.querySelectorAll('.over,.drop-before,.drop-after').forEach(x=>x.classList.remove('over','drop-before','drop-after'))}}return card}
+async function reorderCard(id,targetId,after){
+  if(!editable||busy||id===targetId)return;
+  const next=structuredClone(data);
+  const source=next.cards.find(c=>c.id===id);
+  const target=next.cards.find(c=>c.id===targetId);
+  if(!source||!target||source.slot==='pool'||source.slot!==target.slot)return;
+  const peers=next.cards.filter(c=>c.slot===source.slot);
+  const sourceIndex=peers.indexOf(source);
+  const targetIndex=peers.indexOf(target);
+  if(sourceIndex===targetIndex+(after?1:-1))return;
+  peers.splice(sourceIndex,1);
+  peers.splice(peers.indexOf(target)+(after?1:0),0,source);
+  let index=0;
+  next.cards=next.cards.map(c=>c.slot===source.slot?peers[index++]:c);
+  await commit(next);
+}
 function move(id,slot){if(busy)return;const next=structuredClone(data),c=next.cards.find(c=>c.id===id);if(!c||c.slot===slot)return;if(slot!=='pool'&&c.type&&cardType(c)!==typeForSlot(slot)){notice('Choose an '+(cardType(c)==='food'?'appropriate meal slot.':'activity slot.'));return}c.type=c.type||(slot==='pool'?cardType(c):typeForSlot(slot));c.slot=slot;commit(next)}
 function openDetail(c){$('detail-name').textContent=c.name;$('detail-text').textContent=c.details||'No notes yet.';$('detail-hours').textContent=c.hours?'Opening hours: '+c.hours:'';$('detail-map').href=mapUrl(c);$('detail-summary').textContent=[placeContext(c),cardStatus(c),c.priority?'Must visit':''].filter(Boolean).join(' · ');$('detail-reminder').textContent=c.reminder||'';const booking=safeUrl(c.booking);$('detail-booking').hidden=!booking;$('detail-booking').href=booking||'#';$('detail-dialog').showModal()}
 function openCard(c,slot='pool'){if(!editable||busy)return;editing=c?.id??null;originSlot=c?.slot||slot;$('card-heading').textContent=c?'Edit place':'Add place';$('card-name').value=c?.name||'';$('card-details').value=c?.details||'';$('card-hours').value=c?.hours||'';$('card-map').value=c?.map||'';$('card-photo').value=c?.photo||'';$('card-type').value=c?cardType(c):typeForSlot(slot);for(const field of detailFields)$('card-'+field).value=c?.[field]||'';for(const field of detailFlags)$('card-'+field).checked=c?.[field]===true;$('remove').hidden=!c;resetPhotoSearch(c);$('card-dialog').showModal()}
 $('card-form').onsubmit=e=>{e.preventDefault();const type=$('card-type').value,slot=originSlot==='pool'||typeForSlot(originSlot)===type?originSlot:'pool';const c={id:editing||crypto.randomUUID(),name:$('card-name').value.trim(),details:$('card-details').value.trim(),hours:$('card-hours').value.trim(),map:$('card-map').value.trim(),photo:$('card-photo').value.trim(),type,slot};for(const field of detailFields){const value=$('card-'+field).value.trim();if(value)c[field]=value}for(const field of detailFlags){if($('card-'+field).checked)c[field]=true}if(photoChoice&&photoChoice.url===c.photo)c.photoCredit=photoChoice;if(!c.name)return;if((c.map&&!safeUrl(c.map))||(c.photo&&!safeUrl(c.photo))||(c.booking&&!safeUrl(c.booking))){alert('Please use an HTTPS URL.');return}const next=structuredClone(data),i=next.cards.findIndex(x=>x.id===editing);if(i<0)next.cards.push(c);else next.cards[i]=c;$('card-dialog').close();commit(next)};
-function openMove(c){if(!editable||busy)return;moving=c.id;$('move-name').textContent=c.name;$('move-day').replaceChildren(new Option('Saved places','pool'),...dates().map(d=>new Option(fmt(d,{weekday:'short',day:'numeric',month:'short'}),d)));$('move-day').value=c.slot==='pool'?'pool':c.slot.split('|')[0];$('move-meal').value=cardType(c)==='food'&&c.slot!=='pool'?c.slot.split('|')[1]:'2';updateMeal();$('move-dialog').showModal()}
+function openMove(c){if(!editable||busy)return;moving=c.id;$('move-name').textContent=c.name;$('move-day').replaceChildren(new Option('Saved places','pool'),...dates().map(d=>new Option(fmt(d,{weekday:'short',day:'numeric',month:'short'}),d)));$('move-day').value=c.slot==='pool'?'pool':c.slot.split('|')[0];$('move-meal').value=cardType(c)==='food'&&c.slot!=='pool'?c.slot.split('|')[1]:'2';updateMeal();updateMoveOrder();$('move-dialog').showModal()}
 function updateMeal(){const c=data?.cards?.find(x=>x.id===moving);$('meal-field').hidden=!c||cardType(c)!=='food'||$('move-day').value==='pool'}
-$('move-day').onchange=updateMeal;$('move-form').onsubmit=e=>{e.preventDefault();const c=data.cards.find(x=>x.id===moving),d=$('move-day').value;if(!c)return;const slot=d==='pool'?'pool':d+'|'+(cardType(c)==='food'?$('move-meal').value:'0');$('move-dialog').close();move(c.id,slot)};
+function moveDestination(c){
+  const day=$('move-day').value;
+  return day==='pool'?'pool':day+'|'+(cardType(c)==='food'?$('move-meal').value:'0');
+}
+function movePeers(c){
+  return c&&c.slot!=='pool'&&c.slot===moveDestination(c)?data.cards.filter(x=>x.slot===c.slot):[];
+}
+function updateMoveOrder(){
+  const c=data?.cards?.find(x=>x.id===moving);
+  const peers=movePeers(c),index=peers.indexOf(c);
+  $('move-order').hidden=peers.length<2;
+  $('move-up').disabled=busy||index<=0;
+  $('move-down').disabled=busy||index<0||index===peers.length-1;
+  $('move-position').textContent=peers.length>1?(index+1)+' of '+peers.length:'';
+}
+async function nudgeCard(direction){
+  if(busy)return;
+  const c=data.cards.find(x=>x.id===moving);
+  const peers=movePeers(c),target=peers[peers.indexOf(c)+direction];
+  if(!target)return;
+  $('move-up').disabled=$('move-down').disabled=true;
+  await reorderCard(c.id,target.id,direction>0);
+  updateMoveOrder();
+}
+$('move-up').onclick=()=>nudgeCard(-1);
+$('move-down').onclick=()=>nudgeCard(1);
+$('move-day').onchange=()=>{updateMeal();updateMoveOrder()};
+$('move-meal').onchange=updateMoveOrder;$('move-form').onsubmit=e=>{e.preventDefault();const c=data.cards.find(x=>x.id===moving);if(!c)return;const slot=moveDestination(c);$('move-dialog').close();move(c.id,slot)};
 $('remove').onclick=()=>{if(!confirm('Remove this place?'))return;const next=structuredClone(data);next.cards=next.cards.filter(c=>c.id!==editing);$('card-dialog').close();commit(next)};
 $('dates').onclick=()=>{if(!editable||busy)return;$('trip-name').value=data.title;$('trip-start').value=data.start||'';$('trip-end').value=data.end||'';$('trip-dialog').showModal()};
 $('trip-form').onsubmit=e=>{e.preventDefault();const next=structuredClone(data);next.title=$('trip-name').value.trim();next.start=$('trip-start').value;next.end=$('trip-end').value;const days=dates(next);if(!days.length||!next.title){alert('Choose valid dates within 60 days.');return}const valid=new Set(days);next.cards.forEach(c=>{if(c.slot!=='pool'&&!valid.has(c.slot.split('|')[0]))c.slot='pool'});$('trip-dialog').close();commit(next)};
