@@ -73,13 +73,28 @@ label.check-label{display:inline-flex;align-items:center;gap:5px}
 .board .is-today td{background:#eae4da}
 .board td:first-child strong{font-size:17px;font-weight:500}
 .board td:first-child span{font-size:12px}
-.place .thumb,.collection .pool .saved .thumb{display:block;height:auto;object-fit:cover;border-radius:4px;flex:none}
-.board .place:has(.thumb){flex-wrap:wrap}
-.board .place .thumb{width:100%;aspect-ratio:4/3}
-.day-group .place .thumb,.collection .pool .saved .thumb{width:45%;aspect-ratio:4/3;order:1}
-.collection .pool .saved .thumb{filter:saturate(.8)}
 .collection .pool .saved{display:flex;align-items:flex-start;gap:10px}
 .collection .pool .saved .body{flex:1;min-width:0}
+.place:has(>.thumb),.collection .pool .saved:has(>.thumb){
+  position:relative;
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) 35%;
+  gap:0;
+}
+.day-group .place:has(>.thumb),.collection .pool .saved:has(>.thumb){grid-template-columns:auto minmax(0,1fr) 45%}
+:is(.place,.saved):has(>.thumb)>.body{grid-area:1/2;padding-inline-end:8px}
+.place:has(>.thumb)>:is(.handle,.day-stop){grid-area:1/1;margin-inline-end:8px}
+.place>.thumb,.collection .pool .saved>.thumb{
+  /* The text sizes the row. The photo fills its column within that row. */
+  position:absolute;
+  grid-area:1/3/2/4;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  border-radius:4px;
+}
+.collection .pool .saved>.thumb{filter:saturate(.8)}
 .place .name,.collection .pool .saved .name{font-weight:500}
 .place .meta,.collection .pool .saved .meta{font-size:12px}
 @media(max-width:680px){
