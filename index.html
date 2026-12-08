@@ -7,7 +7,6 @@
 .collection .pool .saved .body{min-width:0;overflow-wrap:anywhere}
 .collection .pool .saved .name{font-size:14px;margin:0 0 4px;line-height:1.4}
 .collection .pool .saved .meta{font-size:11px;margin:0 0 6px;line-height:1.35}
-.collection .pool .saved .mini{margin:2px 8px 0 0!important;font-size:11px;display:inline-block}
 .collection .pool .empty{grid-column:1/-1}
 .photo-choice .photo-option{width:100%}
 .photo-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 12px}.photo-tools .info{flex:1;min-width:140px;margin:0}.photo-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:8px 0 12px}.photo-option{border:1px solid var(--soft);padding:5px;min-width:0;background:transparent;text-align:left}.photo-option:hover,.photo-option.selected{border-color:var(--ink)}.photo-option img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}.photo-option span{display:block;font-size:10px;line-height:1.3;margin:5px 2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.photo-choice{min-width:0}.photo-choice a{display:block;margin:2px 3px;font-size:10px;color:var(--muted)}.photo-credit{display:block;font-size:10px;color:var(--muted);line-height:1.3;margin-top:5px}.photo-results:empty{display:none}.photo-selection{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.photo-selection:empty{display:none}
@@ -71,6 +70,8 @@ label.check-label{display:inline-flex;align-items:center;gap:5px}
 .place.drop-before{box-shadow:0 -3px var(--ink)}
 .place.drop-after{box-shadow:0 3px var(--ink)}
 .move-order{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:5px}
+.card-actions .mini{margin:0;white-space:nowrap}
 .day-stop{font-size:11px;color:var(--muted);min-width:1.25em;padding-top:2px}
 .board td{border-color:var(--soft)}
 .board .is-today td{background:#eae4da}
@@ -461,7 +462,19 @@ function populate(box,slot,cards=(data.cards||[]).filter(c=>c.slot===slot),empty
     dragId=null;
   };
 }
-function drawCard(c,pool,daily=false){const card=node('article',pool?'saved':'place');card.draggable=editable&&!daily;const photo=safeUrl(c.photo);if(photo){const img=node('img','thumb');img.referrerPolicy='no-referrer';img.loading='lazy';img.alt='';img.src=photo;img.onerror=()=>img.remove();card.append(img)}if(!pool&&editable&&!daily)card.append(node('span','handle','⠿'));const body=node('div','body'),name=node('div','name',c.name);body.append(name);const context=placeContext(c)||c.details?.split('\n')[0];if(context)body.append(node('div','meta',context.slice(0,170)));const summary=[cardStatus(c),c.priority?'Must visit':'',c.hours].filter(Boolean).join(' · ');if(summary)body.append(node('div','meta',summary));if(pool)body.append(node('div','meta',cardType(c)==='food'?'Food':'Activity'));const detail=node('button','mini','Details');detail.onclick=()=>openDetail(c);body.append(detail);if(editable){const edit=node('button','mini','Edit');edit.onclick=()=>openCard(c);body.append(edit);}if(editable){const m=node('button','mini','Move');m.style.marginLeft='8px';m.onclick=()=>openMove(c);body.append(m)}if(pool||daily)body.append(mapLink('Map',mapUrl(c),'mini'));card.append(body);if(daily&&c.photoCredit?.url===c.photo&&safeUrl(c.photoCredit?.source))body.append(creditLinks(c.photoCredit));if(card.draggable){card.ondragstart=e=>{dragId=c.id;e.dataTransfer.setData('text/plain',c.id);e.dataTransfer.effectAllowed='move'};card.ondragend=()=>{dragId=null;document.querySelectorAll('.over,.drop-before,.drop-after').forEach(x=>x.classList.remove('over','drop-before','drop-after'))}}return card}
+function drawCard(c,pool,daily=false){const card=node('article',pool?'saved':'place');card.draggable=editable&&!daily;const photo=safeUrl(c.photo);if(photo){const img=node('img','thumb');img.referrerPolicy='no-referrer';img.loading='lazy';img.alt='';img.src=photo;img.onerror=()=>img.remove();card.append(img)}if(!pool&&editable&&!daily)card.append(node('span','handle','⠿'));const body=node('div','body'),name=node('div','name',c.name);body.append(name);const context=placeContext(c)||c.details?.split('\n')[0];if(context)body.append(node('div','meta',context.slice(0,170)));const summary=[cardStatus(c),c.priority?'Must visit':'',c.hours].filter(Boolean).join(' · ');if(summary)body.append(node('div','meta',summary));if(pool)body.append(node('div','meta',cardType(c)==='food'?'Food':'Activity'));const actions=node('div','card-actions');
+const detail=node('button','mini','Details');
+detail.onclick=()=>openDetail(c);
+actions.append(detail);
+if(editable){
+  const edit=node('button','mini','Edit'), moveButton=node('button','mini','Move');
+  edit.onclick=()=>openCard(c);
+  moveButton.onclick=()=>openMove(c);
+  actions.append(edit,moveButton);
+}
+if(pool||daily)actions.append(mapLink('Map',mapUrl(c),'mini'));
+body.append(actions);
+card.append(body);if(daily&&c.photoCredit?.url===c.photo&&safeUrl(c.photoCredit?.source))body.append(creditLinks(c.photoCredit));if(card.draggable){card.ondragstart=e=>{dragId=c.id;e.dataTransfer.setData('text/plain',c.id);e.dataTransfer.effectAllowed='move'};card.ondragend=()=>{dragId=null;document.querySelectorAll('.over,.drop-before,.drop-after').forEach(x=>x.classList.remove('over','drop-before','drop-after'))}}return card}
 async function reorderCard(id,targetId,after){
   if(!editable||busy||id===targetId)return;
   const next=structuredClone(data);
