@@ -472,7 +472,7 @@ if(editable){
   moveButton.onclick=()=>openMove(c);
   actions.append(edit,moveButton);
 }
-if(pool||daily)actions.append(mapLink('Map',mapUrl(c),'mini'));
+actions.append(mapLink('Map',mapUrl(c),'mini'));
 body.append(actions);
 card.append(body);if(daily&&c.photoCredit?.url===c.photo&&safeUrl(c.photoCredit?.source))body.append(creditLinks(c.photoCredit));if(card.draggable){card.ondragstart=e=>{dragId=c.id;e.dataTransfer.setData('text/plain',c.id);e.dataTransfer.effectAllowed='move'};card.ondragend=()=>{dragId=null;document.querySelectorAll('.over,.drop-before,.drop-after').forEach(x=>x.classList.remove('over','drop-before','drop-after'))}}return card}
 async function reorderCard(id,targetId,after){
