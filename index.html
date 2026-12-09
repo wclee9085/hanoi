@@ -129,7 +129,13 @@ label.check-label{display:inline-flex;align-items:center;gap:5px}
   <span id="move-position" class="info" aria-live="polite"></span>
 </div><div class="dialog-actions"><button class="pill cancel" type="button">Close</button><button class="pill dark" type="submit">Move</button></div></form></dialog>
 <dialog id="trip-dialog"><form id="trip-form"><h2>Trip settings</h2><label>Trip name<input id="trip-name" required maxlength="80"></label><label>Arrival<input id="trip-start" type="date" required></label><label>Departure<input id="trip-end" type="date" required></label><div class="info">Dates outside the revised range will move their cards to Saved places.</div><div class="dialog-actions"><button class="pill cancel" type="button">Cancel</button><button class="pill dark" type="submit">Save dates</button></div></form></dialog>
-<dialog id="share-dialog"><h2>Share itinerary</h2><p class="info" id="share-hint"></p><input id="share-link" readonly><div class="dialog-actions"><button class="pill cancel" type="button">Close</button><button id="copy" class="pill dark" type="button">Copy link</button></div></dialog>
+<dialog id="share-dialog"><h2>Share itinerary</h2><p class="info" id="share-hint"></p><input id="share-link" readonly aria-label="Link to copy">
+<form id="view-slug-form" hidden>
+  <label>Public view-only address<input id="view-slug" maxlength="48" placeholder="feb-trip" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+  <p class="info">Use lowercase letters, numbers and hyphens. Anyone who knows or guesses the address can view the itinerary. Clear the name and save to remove the public address.</p>
+  <button id="save-view-slug" class="pill" type="submit">Save address</button>
+  <p id="view-slug-status" class="info" role="status"></p>
+</form><div class="dialog-actions"><button class="pill cancel" type="button">Close</button><button id="copy" class="pill dark" type="button">Copy link</button></div></dialog>
 <dialog id="detail-dialog"><h2 id="detail-name"></h2><p id="detail-text" style="white-space:pre-wrap"></p><p id="detail-summary" class="info"></p><p id="detail-reminder" class="info"></p><p id="detail-hours" class="info"></p><div class="dialog-actions"><a id="detail-map" class="pill" target="_blank" rel="noopener noreferrer">Maps</a><a id="detail-booking" class="pill" target="_blank" rel="noopener noreferrer" hidden>Booking</a><button class="pill cancel" type="button">Close</button></div></dialog>
 <script>
 'use strict';
@@ -138,6 +144,10 @@ const PUBLIC_KEY='sb_publishable_gBusA9MmrmcREi2XepTaYg_aeK8bqlp';
 const $=id=>document.getElementById(id), cols=['Activity','Breakfast','Lunch','Dinner / Dessert'];
 const params=new URLSearchParams(location.hash.slice(1));const trip=params.get('trip'),token=params.get('key');
 const validAccess=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trip||'')&&/^[0-9a-f]{64}$/i.test(token||'');
+const slugPattern=/^(?=.{3,48}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const requestedSlug=new URLSearchParams(location.search).get('trip')||'';
+const publicSlug=!validAccess&&slugPattern.test(requestedSlug)?requestedSlug:'';
+let viewSlug='';
 let data=null,revision=0,editable=false,busy=false,editing=null,dragId=null,polling=false,failedDraft=null,originSlot='pool',moving=null,photoChoice=null,photoSearch=null,photoQuery='';
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function screen(id){document.querySelectorAll('.screen').forEach(n=>n.classList.toggle('on',n.id===id))}
@@ -313,8 +323,8 @@ async function findPhotos(auto=false){const name=searchName();if(!name){if(!auto
 $('find-photo').onclick=()=>findPhotos();$('card-map').addEventListener('change',()=>findPhotos(true));$('card-name').addEventListener('change',()=>{if($('card-map').value.trim())findPhotos(true)});$('card-photo').addEventListener('input',()=>{if(photoChoice?.url!==$('card-photo').value.trim())photoChoice=null;showPhotoChoice()});$('card-dialog').addEventListener('close',()=>{photoSearch?.abort();photoSearch=null});
 function mapUrl(c){return safeUrl(c.map)||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(c.name+' '+data.title)}
 async function rpc(name,body){const r=await fetch(SUPABASE+'/rest/v1/rpc/'+name,{method:'POST',headers:{'apikey':PUBLIC_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok){throw new Error('Supabase request failed ('+r.status+')')}return r.json()}
-function apply(r){data=r.document;revision=r.revision;editable=r.editable;render()}
-async function load(first=false){if(busy||polling||(!first&&document.querySelector('dialog[open]')))return;polling=true;try{const r=await rpc('fieldnotes_read',{p_id:trip,p_token:token});if(busy||document.querySelector('dialog[open]'))return;if(!r){screen('missing');status('Link not recognized','bad');return}if(!data||Number(r.revision)>Number(revision))apply(r);screen('app');if(!failedDraft){notice('');status(editable?'Synced · editing':'Synced · view only')}}catch(e){if(busy)return;status('Connection unavailable','bad');if(first){screen('missing');notice('Could not connect. Check that the database setup is complete, then refresh.')}}finally{polling=false}}
+function apply(r){data=r.document;revision=r.revision;editable=validAccess&&r.editable===true;render()}
+async function load(first=false){if(busy||polling||(!first&&document.querySelector('dialog[open]')))return;polling=true;try{const r=publicSlug?await rpc('fieldnotes_read_slug',{p_slug:publicSlug}):await rpc('fieldnotes_read',{p_id:trip,p_token:token});if(busy||document.querySelector('dialog[open]'))return;if(!r){screen('missing');status('Link not recognized','bad');return}if(Object.hasOwn(r,'view_slug'))viewSlug=r.view_slug||'';if(!data||Number(r.revision)>Number(revision))apply(r);screen('app');if(!failedDraft){notice('');status(editable?'Synced · editing':'Synced · view only')}}catch(e){if(busy)return;status('Connection unavailable','bad');if(first){screen('missing');notice('Could not connect. Check that the database setup is complete, then refresh.')}}finally{polling=false}}
 function preserveDraft(next,text){failedDraft=next;notice(text);const b=node('button','mini','Download draft');b.style.marginLeft='12px';b.onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(failedDraft,null,2)],{type:'application/json'}));const a=node('a');a.href=u;a.download='hanoi-draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};$('notice').append(b)}
 async function commit(next){if(!editable||busy)return;busy=true;status('Saving…','warning');try{const r=await rpc('fieldnotes_write',{p_id:trip,p_token:token,p_revision:revision,p_document:next});if(!r)throw new Error('No editing permission');if(r.conflict){apply(r);preserveDraft(next,'Someone updated the itinerary first. Your change was not applied. Download your unsaved draft if needed, then retry.');status('Update conflict','warning');return}apply(r);failedDraft=null;notice('');status('Synced · editing')}catch(e){preserveDraft(next,'Save could not be confirmed. Download your draft if needed, then reconnect and check the itinerary.');status('Save failed','bad')}finally{busy=false}}
 const mobileView=matchMedia('(max-width:680px)');
@@ -528,6 +538,55 @@ $('move-meal').onchange=updateMoveOrder;$('move-form').onsubmit=e=>{e.preventDef
 $('remove').onclick=()=>{if(!confirm('Remove this place?'))return;const next=structuredClone(data);next.cards=next.cards.filter(c=>c.id!==editing);$('card-dialog').close();commit(next)};
 $('dates').onclick=()=>{if(!editable||busy)return;$('trip-name').value=data.title;$('trip-start').value=data.start||'';$('trip-end').value=data.end||'';$('trip-dialog').showModal()};
 $('trip-form').onsubmit=e=>{e.preventDefault();const next=structuredClone(data);next.title=$('trip-name').value.trim();next.start=$('trip-start').value;next.end=$('trip-end').value;const days=dates(next);if(!days.length||!next.title){alert('Choose valid dates within 60 days.');return}const valid=new Set(days);next.cards.forEach(c=>{if(c.slot!=='pool'&&!valid.has(c.slot.split('|')[0]))c.slot='pool'});$('trip-dialog').close();commit(next)};
-$('add').onclick=()=>openCard(null);$('add-saved').onclick=()=>openCard(null);$('share').onclick=()=>{$('share-link').value=location.href;$('share-hint').textContent=editable?'This is your editing link. Anyone you send it to can edit the trip. Use the separate viewing link from setup for read-only access.':'Anyone with this link can view the itinerary without logging in.';$('share-dialog').showModal()};$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('share-link').value);$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy link',1300)}catch{$('share-link').select()}};document.querySelectorAll('.cancel').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-if(validAccess){load(true);setInterval(()=>{if(document.visibilityState==='visible')load()},5000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()})}else{screen('missing');status('Link required','warning')}
+$('add').onclick=()=>openCard(null);$('add-saved').onclick=()=>openCard(null);function updateShareLink(){
+  const slug=publicSlug||viewSlug;
+  if(slug){
+    const url=new URL(location.pathname,location.origin);
+    url.searchParams.set('trip',slug);
+    $('share-link').value=url.href;
+    $('share-hint').textContent='Anyone with this address can view the itinerary.';
+    return;
+  }
+  $('share-link').value=location.href;
+  $('share-hint').textContent=editable
+    ? 'This link grants editing access. Set a public view-only address below to share with friends.'
+    : 'Anyone with this link can view the itinerary.';
+}
+$('share').onclick=()=>{
+  updateShareLink();
+  $('view-slug-form').hidden=!editable;
+  $('view-slug').value=viewSlug;
+  $('view-slug-status').textContent='';
+  $('share-dialog').showModal();
+};
+$('view-slug-form').onsubmit=async event=>{
+  event.preventDefault();
+  const button=$('save-view-slug');
+  if(!editable||button.disabled)return;
+  const slug=$('view-slug').value.trim().toLowerCase();
+  const message=$('view-slug-status');
+  if(slug&&!slugPattern.test(slug)){
+    message.textContent='Use 3–48 characters with single hyphens between words.';
+    return;
+  }
+  button.disabled=true;
+  message.textContent='Saving…';
+  try{
+    const result=await rpc('fieldnotes_set_view_slug',{p_id:trip,p_token:token,p_slug:slug||null});
+    if(!result||result.error){
+      message.textContent=result?.error==='taken'?'That address is already in use. Try another name.':'Could not save this address.';
+      return;
+    }
+    viewSlug=result.view_slug||'';
+    $('view-slug').value=viewSlug;
+    updateShareLink();
+    message.textContent=viewSlug?'View-only address saved.':'Public address removed.';
+  }catch{
+    message.textContent='Could not save the address. Check that the clean URL SQL has been applied.';
+  }finally{
+    button.disabled=false;
+  }
+};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('share-link').value);$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy link',1300)}catch{$('share-link').select()}};document.querySelectorAll('.cancel').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+if(validAccess||publicSlug){load(true);setInterval(()=>{if(document.visibilityState==='visible')load()},5000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()})}else{screen('missing');status('Link required','warning')}
 </script></body></html>
