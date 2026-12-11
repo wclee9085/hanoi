@@ -113,6 +113,7 @@ label.check-label{display:inline-flex;align-items:center;gap:5px}
 <div class="crop-controls"><label>Horizontal<input id="crop-x" type="range" min="0" max="100" value="50"></label><label>Vertical<input id="crop-y" type="range" min="0" max="100" value="50"></label><label>Zoom<input id="crop-zoom" type="range" min="1" max="3" step="0.01" value="1"></label></div>
 <p class="info" id="background-status" role="status"></p><div class="dialog-actions"><button id="crop-reset" type="button" class="pill">Reset crop</button><button type="button" class="pill cancel">Cancel</button><button type="submit" class="pill dark">Apply background</button></div></form></dialog>
 <dialog id="card-dialog"><form id="card-form"><h2 id="card-heading">Add place</h2><label>Type<select id="card-type"><option value="activity">Activity</option><option value="food">Food</option></select></label><label>Name<input id="card-name" required maxlength="140" placeholder="e.g. Hoàn Kiếm Lake"></label><label>Neighborhood<input id="card-area" maxlength="80"></label>
+<label>Address<input id="card-address" maxlength="240"></label>
 <label>Cuisine<input id="card-cuisine" maxlength="80"></label>
 <div class="place-fields">
   <label>Time<input id="card-time" type="time"></label>
@@ -121,7 +122,10 @@ label.check-label{display:inline-flex;align-items:center;gap:5px}
 </div>
 <label>Booking URL<input id="card-booking" type="url" placeholder="https://…"></label>
 <label>Reminder note<input id="card-reminder" maxlength="180" placeholder="e.g. Arrive 15 minutes early"></label>
-<label>Notes<textarea id="card-details" rows="3" maxlength="2000" placeholder="Area, food, notes…"></textarea></label><label>Opening hours<input id="card-hours" maxlength="140" placeholder="Optional"></label><label>Map link (optional)<input id="card-map" type="url" placeholder="https://maps.google.com/…"></label><div class="photo-tools"><button id="find-photo" class="pill" type="button">Find photos</button><span id="photo-status" class="info" role="status">Free image search · Wikimedia / Openverse</span></div><div class="photo-results" id="photo-results"></div><label>Photo URL (optional)<input id="card-photo" type="url" placeholder="https://…"></label><div id="photo-selection" class="photo-selection"></div><div class="dialog-actions"><button id="remove" class="pill delete" type="button" hidden>Remove</button><button class="pill cancel" type="button">Cancel</button><button class="pill dark" type="submit">Save</button></div></form></dialog>
+<label>Notes<textarea id="card-details" rows="3" maxlength="2000" placeholder="Area, food, notes…"></textarea></label><label>Opening hours<input id="card-hours" maxlength="140" placeholder="Optional"></label><label>Map link (optional)<input id="card-map" type="url" placeholder="https://maps.google.com/…"></label><div class="photo-tools">
+  <button id="import-map" class="pill" type="button">Import from Google Maps</button>
+  <span id="import-map-status" class="info" role="status"></span>
+</div><div class="photo-tools"><button id="find-photo" class="pill" type="button">Find photos</button><span id="photo-status" class="info" role="status">Free image search · Wikimedia / Openverse</span></div><div class="photo-results" id="photo-results"></div><label>Photo URL (optional)<input id="card-photo" type="url" placeholder="https://…"></label><div id="photo-selection" class="photo-selection"></div><div class="dialog-actions"><button id="remove" class="pill delete" type="button" hidden>Remove</button><button class="pill cancel" type="button">Cancel</button><button class="pill dark" type="submit">Save</button></div></form></dialog>
 <dialog id="move-dialog"><form id="move-form"><h2>Schedule place</h2><p id="move-name" class="info"></p><label>Day<select id="move-day"></select></label><div id="meal-field" hidden><label>Meal<select id="move-meal"><option value="1">Breakfast</option><option value="2">Lunch</option><option value="3">Dinner / Dessert</option></select></label></div><div id="move-order" class="move-order" role="group" aria-label="Order within this slot" hidden>
   <span class="info">Within this slot</span>
   <button id="move-up" class="pill" type="button">Move up</button>
@@ -136,7 +140,7 @@ label.check-label{display:inline-flex;align-items:center;gap:5px}
   <button id="save-view-slug" class="pill" type="submit">Save address</button>
   <p id="view-slug-status" class="info" role="status"></p>
 </form><div class="dialog-actions"><button class="pill cancel" type="button">Close</button><button id="copy" class="pill dark" type="button">Copy link</button></div></dialog>
-<dialog id="detail-dialog"><h2 id="detail-name"></h2><p id="detail-text" style="white-space:pre-wrap"></p><p id="detail-summary" class="info"></p><p id="detail-reminder" class="info"></p><p id="detail-hours" class="info"></p><div class="dialog-actions"><a id="detail-map" class="pill" target="_blank" rel="noopener noreferrer">Maps</a><a id="detail-booking" class="pill" target="_blank" rel="noopener noreferrer" hidden>Booking</a><button class="pill cancel" type="button">Close</button></div></dialog>
+<dialog id="detail-dialog"><h2 id="detail-name"></h2><p id="detail-text" style="white-space:pre-wrap"></p><p id="detail-summary" class="info"></p><p id="detail-reminder" class="info"></p><p id="detail-address" class="info"></p><p id="detail-osm" class="info" hidden><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Place data © OpenStreetMap contributors</a></p><p id="detail-hours" class="info"></p><div class="dialog-actions"><a id="detail-map" class="pill" target="_blank" rel="noopener noreferrer">Maps</a><a id="detail-booking" class="pill" target="_blank" rel="noopener noreferrer" hidden>Booking</a><button class="pill cancel" type="button">Close</button></div></dialog>
 <script>
 'use strict';
 const SUPABASE='https://nezypgqstueciewvbifi.supabase.co';
@@ -311,6 +315,100 @@ document.querySelectorAll('[data-section]').forEach(link => {
 renderBackground();
 function cleanText(s){return String(s||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim().slice(0,220)}
 function mapPlaceName(value){try{const u=new URL(value);if(!/^(?:www\.)?google\.[a-z.]+$|^maps\.google\.[a-z.]+$/i.test(u.hostname))return '';const piece=u.pathname.match(/\/place\/([^/]+)/);return (piece?decodeURIComponent(piece[1].replaceAll('+',' ')):u.searchParams.get('query')||'').trim().slice(0,140)}catch{return ''}}
+let mapsImport=null,osmImported=false;
+function googleMapsPlace(value){
+  try{
+    const url=new URL(value);
+    const host=/^(?:(?:www|maps)\.)?google\.(?:com|[a-z]{2}|(?:com|co)\.[a-z]{2})$/;
+    if(url.protocol!=='https:'||!host.test(url.host)||url.username||url.password||!/^\/maps(?:\/|$)/.test(url.pathname))return null;
+    const slug=url.pathname.match(/\/place\/([^/]+)/)?.[1];
+    const name=(slug?decodeURIComponent(slug.replaceAll('+',' ')):url.searchParams.get('query')||url.searchParams.get('q')||'').trim();
+    const pin=url.pathname.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/);
+    const viewport=url.pathname.match(/@(-?[\d.]+),(-?[\d.]+)/);
+    const match=pin||viewport;
+    const lat=Number(match?.[1]),lon=Number(match?.[2]);
+    const point=Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180?{lat,lon}:null;
+    return {name:/^[\d.,+ -]+$/.test(name)?'':name.slice(0,140),point};
+  }catch{return null}
+}
+function normalizedPlaceName(name){
+  return name.normalize('NFKD').toLowerCase().replaceAll('đ','d').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+}
+function osmVenue(elements,name){
+  const normalized=normalizedPlaceName(name);
+  if(!normalized)return null;
+  const matches=elements.filter(({tags})=>Object.entries(tags||{}).some(([key,value])=>
+    (key==='name'||key.startsWith('name:')||['official_name','alt_name'].includes(key))&&
+    String(value).split(';').some(alias=>normalizedPlaceName(alias)===normalized)));
+  return matches.length===1?matches[0].tags:null;
+}
+async function importMapsPlace(){
+  const link=$('card-map').value.trim(),message=$('import-map-status'),button=$('import-map');
+  if(button.disabled)return;
+  let url;
+  try{url=new URL(link)}catch{message.textContent='Paste a Google Maps place link first.';return}
+  const controller=new AbortController();
+  const current=()=>mapsImport===controller&&$('card-dialog').open&&$('card-map').value.trim()===link;
+  mapsImport=controller;
+  button.disabled=true;
+  message.textContent='Looking up the place…';
+  const timer=setTimeout(()=>controller.abort(),15000);
+  try{
+    if(url.hostname==='maps.app.goo.gl'&&url.protocol==='https:'){
+      try{
+        const response=await fetch(SUPABASE+'/functions/v1/expand-maps-link',{
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:link}),
+          signal:controller.signal,referrerPolicy:'no-referrer'
+        });
+        if(!response.ok)throw Error('Short link unavailable');
+        url=new URL((await response.json()).url);
+      }catch{
+        if(current())message.textContent='Could not open the short link. Open it in Maps, then paste the full address-bar URL.';
+        return;
+      }
+    }
+    if(!current())return;
+    const place=googleMapsPlace(url.href);
+    if(!place?.name){message.textContent='Paste a Maps link for a named place.';return}
+    const nameInput=$('card-name');
+    if(!nameInput.value.trim())nameInput.value=place.name;
+    void findPhotos(true);
+    if(!place.point){
+      message.textContent='Name found. A Maps place link with a location is needed to look up the address and hours.';
+      return;
+    }
+    const {lat,lon}=place.point;
+    const query='[out:json][timeout:8];nwr(around:250,'+lat+','+lon+')[name];out tags 250;';
+    const urlParams=new URLSearchParams({data:query});
+    const result=await jsonSearch('https://overpass-api.de/api/interpreter?'+urlParams,controller.signal);
+    if(!current())return;
+    const tags=osmVenue(result.elements||[],place.name);
+    const street=[tags?.['addr:housenumber'],tags?.['addr:street']||tags?.['addr:place']].filter(Boolean).join(' ');
+    const address=tags?.['addr:full']||((tags?.['addr:street']||tags?.['addr:place'])?[street,tags['addr:city']].filter(Boolean).join(', '):'');
+    const fields=[['address',address],['hours',tags?.opening_hours]];
+    const imported=[];
+    for(const [field,value] of fields){
+      const input=$('card-'+field);
+      if(value&&!input.value.trim()&&value.length<=input.maxLength){
+        input.value=value;
+        imported.push(field==='hours'?'opening hours':field);
+      }
+    }
+    if(imported.length)osmImported=true;
+    message.textContent=imported.length?'Added '+imported.join(' and ')+' from OpenStreetMap. Review before saving.':
+      'Name found. No additional address or hours could be filled from OpenStreetMap.';
+  }catch{
+    if(current())message.textContent='Place name found. OpenStreetMap lookup is unavailable right now.';
+  }finally{
+    clearTimeout(timer);
+    if(mapsImport===controller){mapsImport=null;button.disabled=false}
+  }
+}
+$('import-map').onclick=importMapsPlace;
+$('card-map').addEventListener('input',()=>{
+  mapsImport?.abort();
+  $('import-map-status').textContent='';
+});
 function searchName(){return $('card-name').value.trim()||mapPlaceName($('card-map').value.trim())}
 async function jsonSearch(url,signal){const r=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('Photo search unavailable');return r.json()}
 async function commonsPhotos(q,signal){const p=new URLSearchParams({action:'query',generator:'search',gsrsearch:q+' filetype:bitmap',gsrnamespace:'6',gsrlimit:'8',prop:'imageinfo',iiprop:'url|mime|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'Artist|LicenseShortName|LicenseUrl',format:'json',formatversion:'2',origin:'*'});const result=await jsonSearch('https://commons.wikimedia.org/w/api.php?'+p,signal);return (result.query?.pages||[]).sort((a,b)=>(a.index||0)-(b.index||0)).flatMap(page=>{const i=page.imageinfo?.[0],m=i?.extmetadata||{},license=cleanText(m.LicenseShortName?.value),author=cleanText(m.Artist?.value),url=safeUrl(i?.thumburl||i?.url),source=safeUrl(i?.descriptionurl),licenseUrl=safeUrl(m.LicenseUrl?.value);if(!url||!source||!/^image\/(?:jpeg|png|webp)$/i.test(i?.mime||'')||!/^(?:CC0(?: 1\.0)?|Public domain|CC BY(?:-SA)? [1-4](?:\.\d)?)$/i.test(license)||(/^CC BY/i.test(license)&&(!author||!licenseUrl)))return [];return [{url,source,license,licenseUrl,author,title:cleanText(page.title?.replace(/^File:/,'')),provider:'Wikimedia Commons'}]})}
@@ -320,7 +418,7 @@ function creditLinks(p){const parts=node('span','photo-credit');const a=node('a'
 function showPhotoChoice(){const s=$('photo-selection');s.replaceChildren();if(photoChoice&&photoChoice.url===$('card-photo').value.trim())s.append(creditLinks(photoChoice))}
 function resetPhotoSearch(c){photoSearch?.abort();photoSearch=null;photoQuery='';photoChoice=c?.photoCredit&&c.photoCredit.url===c.photo&&safeUrl(c.photoCredit.source)?c.photoCredit:null;$('photo-results').replaceChildren();$('photo-status').textContent='Free image search · Wikimedia / Openverse';$('find-photo').disabled=false;showPhotoChoice()}
 async function findPhotos(auto=false){const name=searchName();if(!name){if(!auto)$('photo-status').textContent='Enter the place name first (short Google Maps links need a name).';return}if(!$('card-name').value.trim())$('card-name').value=name;const city=String(data?.title||'Hanoi').trim(),q=(name.toLowerCase().includes(city.toLowerCase())?name:name+' '+city).slice(0,180);if(auto&&(photoQuery===q||$('card-photo').value.trim()))return;photoQuery=q;photoSearch?.abort();const controller=new AbortController();photoSearch=controller;const timeout=setTimeout(()=>controller.abort(),12000);$('photo-results').replaceChildren();$('find-photo').disabled=true;$('photo-status').textContent='Searching free photos…';const seen=new Set();let count=0,successful=0;const current=()=>photoSearch===controller&&$('card-dialog').open;function addPhotos(photos){if(!current())return;for(const p of photos){if(count>=9||seen.has(p.source.toLowerCase()))continue;seen.add(p.source.toLowerCase());count++;const tile=node('div','photo-choice'),b=node('button','photo-option');b.type='button';b.title=p.title||p.provider;const img=node('img');img.src=p.url;img.alt=p.title||name;img.referrerPolicy='no-referrer';img.loading='lazy';img.onerror=()=>tile.remove();b.append(img,node('span','',p.title||p.provider));b.onclick=()=>{photoChoice=p;$('card-photo').value=p.url;document.querySelectorAll('.photo-option').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');showPhotoChoice();$('photo-status').textContent='Photo selected. Click Save to add it.'};const a=node('a','',p.license+' · '+p.provider);a.href=p.source;a.target='_blank';a.rel='noopener noreferrer';tile.append(b,a);$('photo-results').append(tile)}if(count&&!document.querySelector('.photo-option.selected'))$('photo-status').textContent='Choose a matching photo. Check its source and license.'}try{await Promise.allSettled([commonsPhotos(q,controller.signal),openversePhotos(q,controller.signal)].map(p=>p.then(photos=>{successful++;addPhotos(photos)})));if(!current())return;if(!count)$('photo-status').textContent=successful?'No matching licensed photos. Try a more specific name or paste a URL.':'Image search unavailable. Try again or paste a photo URL.'}finally{clearTimeout(timeout);if(photoSearch===controller){$('find-photo').disabled=false;photoSearch=null}}}
-$('find-photo').onclick=()=>findPhotos();$('card-map').addEventListener('change',()=>findPhotos(true));$('card-name').addEventListener('change',()=>{if($('card-map').value.trim())findPhotos(true)});$('card-photo').addEventListener('input',()=>{if(photoChoice?.url!==$('card-photo').value.trim())photoChoice=null;showPhotoChoice()});$('card-dialog').addEventListener('close',()=>{photoSearch?.abort();photoSearch=null});
+$('find-photo').onclick=()=>findPhotos();$('card-map').addEventListener('change',()=>findPhotos(true));$('card-name').addEventListener('change',()=>{if($('card-map').value.trim())findPhotos(true)});$('card-photo').addEventListener('input',()=>{if(photoChoice?.url!==$('card-photo').value.trim())photoChoice=null;showPhotoChoice()});$('card-dialog').addEventListener('close',()=>{photoSearch?.abort();photoSearch=null;mapsImport?.abort()});
 function mapUrl(c){return safeUrl(c.map)||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(c.name+' '+data.title)}
 async function rpc(name,body){const r=await fetch(SUPABASE+'/rest/v1/rpc/'+name,{method:'POST',headers:{'apikey':PUBLIC_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok){throw new Error('Supabase request failed ('+r.status+')')}return r.json()}
 function apply(r){data=r.document;revision=r.revision;editable=validAccess&&r.editable===true;render()}
@@ -335,7 +433,7 @@ function tripToday(){
 }
 const cardStatus=c=>[c.time,c.booked?'Booked':''].filter(Boolean).join(' · ');
 const placeContext=c=>[c.area,c.cuisine].filter(Boolean).join(' · ');
-const detailFields=['area','cuisine','time','booking','reminder'];
+const detailFields=['area','address','cuisine','time','booking','reminder'];
 const detailFlags=['booked','priority'];
 function mapLink(label,url,cls='pill'){
   const a=node('a',cls,label);
@@ -502,9 +600,9 @@ async function reorderCard(id,targetId,after){
   await commit(next);
 }
 function move(id,slot){if(busy)return;const next=structuredClone(data),c=next.cards.find(c=>c.id===id);if(!c||c.slot===slot)return;if(slot!=='pool'&&c.type&&cardType(c)!==typeForSlot(slot)){notice('Choose an '+(cardType(c)==='food'?'appropriate meal slot.':'activity slot.'));return}c.type=c.type||(slot==='pool'?cardType(c):typeForSlot(slot));c.slot=slot;commit(next)}
-function openDetail(c){$('detail-name').textContent=c.name;$('detail-text').textContent=c.details||'No notes yet.';$('detail-hours').textContent=c.hours?'Opening hours: '+c.hours:'';$('detail-map').href=mapUrl(c);$('detail-summary').textContent=[placeContext(c),cardStatus(c),c.priority?'Must visit':''].filter(Boolean).join(' · ');$('detail-reminder').textContent=c.reminder||'';const booking=safeUrl(c.booking);$('detail-booking').hidden=!booking;$('detail-booking').href=booking||'#';$('detail-dialog').showModal()}
-function openCard(c,slot='pool'){if(!editable||busy)return;editing=c?.id??null;originSlot=c?.slot||slot;$('card-heading').textContent=c?'Edit place':'Add place';$('card-name').value=c?.name||'';$('card-details').value=c?.details||'';$('card-hours').value=c?.hours||'';$('card-map').value=c?.map||'';$('card-photo').value=c?.photo||'';$('card-type').value=c?cardType(c):typeForSlot(slot);for(const field of detailFields)$('card-'+field).value=c?.[field]||'';for(const field of detailFlags)$('card-'+field).checked=c?.[field]===true;$('remove').hidden=!c;resetPhotoSearch(c);$('card-dialog').showModal()}
-$('card-form').onsubmit=e=>{e.preventDefault();const type=$('card-type').value,slot=originSlot==='pool'||typeForSlot(originSlot)===type?originSlot:'pool';const c={id:editing||crypto.randomUUID(),name:$('card-name').value.trim(),details:$('card-details').value.trim(),hours:$('card-hours').value.trim(),map:$('card-map').value.trim(),photo:$('card-photo').value.trim(),type,slot};for(const field of detailFields){const value=$('card-'+field).value.trim();if(value)c[field]=value}for(const field of detailFlags){if($('card-'+field).checked)c[field]=true}if(photoChoice&&photoChoice.url===c.photo)c.photoCredit=photoChoice;if(!c.name)return;if((c.map&&!safeUrl(c.map))||(c.photo&&!safeUrl(c.photo))||(c.booking&&!safeUrl(c.booking))){alert('Please use an HTTPS URL.');return}const next=structuredClone(data),i=next.cards.findIndex(x=>x.id===editing);if(i<0)next.cards.push(c);else next.cards[i]=c;$('card-dialog').close();commit(next)};
+function openDetail(c){$('detail-name').textContent=c.name;$('detail-text').textContent=c.details||'No notes yet.';$('detail-hours').textContent=c.hours?'Opening hours: '+c.hours:'';$('detail-address').textContent=c.address||'';$('detail-osm').hidden=!c.osmImported;$('detail-map').href=mapUrl(c);$('detail-summary').textContent=[placeContext(c),cardStatus(c),c.priority?'Must visit':''].filter(Boolean).join(' · ');$('detail-reminder').textContent=c.reminder||'';const booking=safeUrl(c.booking);$('detail-booking').hidden=!booking;$('detail-booking').href=booking||'#';$('detail-dialog').showModal()}
+function openCard(c,slot='pool'){if(!editable||busy)return;mapsImport?.abort();mapsImport=null;osmImported=c?.osmImported===true;$('import-map').disabled=false;$('import-map-status').textContent='';editing=c?.id??null;originSlot=c?.slot||slot;$('card-heading').textContent=c?'Edit place':'Add place';$('card-name').value=c?.name||'';$('card-details').value=c?.details||'';$('card-hours').value=c?.hours||'';$('card-map').value=c?.map||'';$('card-photo').value=c?.photo||'';$('card-type').value=c?cardType(c):typeForSlot(slot);for(const field of detailFields)$('card-'+field).value=c?.[field]||'';for(const field of detailFlags)$('card-'+field).checked=c?.[field]===true;$('remove').hidden=!c;resetPhotoSearch(c);$('card-dialog').showModal()}
+$('card-form').onsubmit=e=>{e.preventDefault();const type=$('card-type').value,slot=originSlot==='pool'||typeForSlot(originSlot)===type?originSlot:'pool';const c={id:editing||crypto.randomUUID(),name:$('card-name').value.trim(),details:$('card-details').value.trim(),hours:$('card-hours').value.trim(),map:$('card-map').value.trim(),photo:$('card-photo').value.trim(),type,slot};for(const field of detailFields){const value=$('card-'+field).value.trim();if(value)c[field]=value}for(const field of detailFlags){if($('card-'+field).checked)c[field]=true}if(osmImported&&(c.address||c.hours))c.osmImported=true;if(photoChoice&&photoChoice.url===c.photo)c.photoCredit=photoChoice;if(!c.name)return;if((c.map&&!safeUrl(c.map))||(c.photo&&!safeUrl(c.photo))||(c.booking&&!safeUrl(c.booking))){alert('Please use an HTTPS URL.');return}const next=structuredClone(data),i=next.cards.findIndex(x=>x.id===editing);if(i<0)next.cards.push(c);else next.cards[i]=c;$('card-dialog').close();commit(next)};
 function openMove(c){if(!editable||busy)return;moving=c.id;$('move-name').textContent=c.name;$('move-day').replaceChildren(new Option('Saved places','pool'),...dates().map(d=>new Option(fmt(d,{weekday:'short',day:'numeric',month:'short'}),d)));$('move-day').value=c.slot==='pool'?'pool':c.slot.split('|')[0];$('move-meal').value=cardType(c)==='food'&&c.slot!=='pool'?c.slot.split('|')[1]:'2';updateMeal();updateMoveOrder();$('move-dialog').showModal()}
 function updateMeal(){const c=data?.cards?.find(x=>x.id===moving);$('meal-field').hidden=!c||cardType(c)!=='food'||$('move-day').value==='pool'}
 function moveDestination(c){
